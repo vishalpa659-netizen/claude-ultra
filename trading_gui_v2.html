@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Signal Engine v6 — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07090f;--bg2:#0b0f1a;--bg3:#0f1522;--bg4:#131b2c;--bg5:#192236;
+  --acc:#00ffc8;--acc2:#f5a623;--acc3:#ff4560;--acc4:#2979ff;--acc5:#bf5af2;
+  --txt:#ccd8ea;--txt2:#6b87a8;--txt3:#2e4562;
+  --bdr:#1a2840;--bdr2:#243653;
+  --win:#00ffc8;--loss:#ff4560;--run:#2979ff;
+  --glow-g:rgba(0,255,200,0.15);--glow-r:rgba(255,69,96,0.15);--glow-b:rgba(41,121,255,0.15);
+}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:'Barlow',sans-serif;font-size:14px;overflow-x:hidden;line-height:1}
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-thumb{background:var(--bdr2)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ── ambient bg ── */
+body::before{content:'';position:fixed;inset:0;background:
+  radial-gradient(ellipse 60% 40% at 10% 20%, rgba(0,255,200,0.04) 0%, transparent 60%),
+  radial-gradient(ellipse 50% 60% at 90% 80%, rgba(41,121,255,0.04) 0%, transparent 60%),
+  repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.012) 40px),
+  repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,0.012) 40px);
+pointer-events:none;z-index:0}
+
+.dash{display:flex;flex-direction:column;gap:8px;padding:10px;min-height:100vh;position:relative;z-index:1;max-width:1600px;margin:0 auto}
+
+/* ══════════════════════════════════════════
+   TOPBAR
+══════════════════════════════════════════ */
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  background:var(--bg2);border:1px solid var(--bdr2);border-radius:8px;
+  padding:10px 18px;flex-wrap:wrap;gap:10px;position:relative;overflow:hidden
+}
+.topbar::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent 0%,var(--acc) 30%,var(--acc4) 70%,transparent 100%)}
+.logo{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:700;letter-spacing:4px;
+  color:var(--acc);text-shadow:0 0 20px rgba(0,255,200,0.5);display:flex;align-items:center;gap:8px}
+.logo-v{font-size:10px;background:rgba(0,255,200,0.1);border:1px solid rgba(0,255,200,0.3);
+  border-radius:3px;padding:1px 6px;color:var(--acc)}
+.status-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;transition:all .3s;flex-shrink:0}
+.dot.green{background:var(--acc);box-shadow:0 0 8px var(--acc),0 0 16px rgba(0,255,200,0.3)}
+.dot.red{background:var(--acc3);box-shadow:0 0 6px var(--acc3)}
+.dot.orange{background:var(--acc2);box-shadow:0 0 6px var(--acc2)}
+.dot.blue{background:var(--acc4);box-shadow:0 0 6px var(--acc4)}
+.dot.gray{background:var(--txt3)}
+.stxt{font-size:10px;color:var(--txt2);font-family:'IBM Plex Mono',monospace;letter-spacing:.5px}
+.clock{font-size:13px;color:var(--acc);font-family:'IBM Plex Mono',monospace;min-width:80px;text-align:right;font-weight:600}
+.vsep{width:1px;height:18px;background:var(--bdr2)}
+.credits-badge{font-size:9px;font-family:'IBM Plex Mono',monospace;
+  background:rgba(41,121,255,0.1);border:1px solid rgba(41,121,255,0.3);
+  border-radius:4px;padding:2px 8px;color:var(--acc4)}
+
+/* ══════════════════════════════════════════
+   LAYOUT
+══════════════════════════════════════════ */
+.main-grid{display:grid;grid-template-columns:300px 1fr 260px;gap:8px}
+.mid-col{display:flex;flex-direction:column;gap:8px}
+.right-col{display:flex;flex-direction:column;gap:8px}
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:1300px){.main-grid{grid-template-columns:260px 1fr 240px}}
+@media(max-width:1000px){.main-grid{grid-template-columns:1fr 1fr}.right-col{display:none}}
+@media(max-width:650px){.main-grid,.bottom-grid{grid-template-columns:1fr}}
+
+/* ══════════════════════════════════════════
+   PANEL
+══════════════════════════════════════════ */
+.panel{background:var(--bg2);border:1px solid var(--bdr);border-radius:8px;overflow:hidden;position:relative}
+.panel::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,0.06),transparent);pointer-events:none}
+.ph{display:flex;align-items:center;justify-content:space-between;
+  padding:9px 14px;border-bottom:1px solid var(--bdr);background:rgba(255,255,255,0.02)}
+.pt{font-size:9px;font-weight:700;letter-spacing:2.5px;color:var(--txt2);
+  text-transform:uppercase;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;gap:6px}
+.pt-icon{width:14px;height:14px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font-size:9px}
+.pb{padding:10px 12px}
+.ph-actions{display:flex;align-items:center;gap:6px}
+
+/* ══════════════════════════════════════════
+   PAIR GRID — main feature
+══════════════════════════════════════════ */
+.pair-grid{display:flex;flex-direction:column;gap:3px}
+.prow{
+  display:grid;grid-template-columns:1fr auto auto auto;align-items:center;gap:6px;
+  padding:6px 10px;border-radius:5px;border:1px solid var(--bdr);
+  background:var(--bg3);transition:all .15s;cursor:pointer;position:relative;overflow:hidden;
+  min-height:38px
+}
+.prow::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;border-radius:2px 0 0 2px}
+.prow.active::before{background:var(--acc)}
+.prow.disabled{opacity:.45;background:var(--bg)}
+.prow.disabled::before{background:var(--txt3)}
+.prow.has-buy{border-color:rgba(0,255,200,0.25);background:rgba(0,255,200,0.02)}
+.prow.has-buy::before{background:var(--acc)}
+.prow.has-sell{border-color:rgba(255,69,96,0.25);background:rgba(255,69,96,0.02)}
+.prow.has-sell::before{background:var(--acc3)}
+.prow.locked{border-color:rgba(245,166,35,0.25)}
+.prow.locked::before{background:var(--acc2)}
+.prow:hover:not(.disabled){background:var(--bg4);border-color:var(--bdr2)}
+.pname{font-size:11px;font-weight:700;color:var(--txt);font-family:'IBM Plex Mono',monospace;letter-spacing:.5px}
+.pinfo{display:flex;flex-direction:column;gap:1px}
+.pprice{font-size:10px;font-family:'IBM Plex Mono',monospace;color:var(--txt2)}
+.pprob{font-size:8px;color:var(--txt3);font-family:'IBM Plex Mono',monospace}
+.pside{display:flex;align-items:center;gap:5px}
+.pstate{font-size:8px;font-weight:800;letter-spacing:.8px;font-family:'IBM Plex Mono',monospace;min-width:20px;text-align:right}
+.pstate.on{color:var(--acc)}
+.pstate.off{color:var(--txt3)}
+.pbadge{font-size:8px;font-weight:700;letter-spacing:1px;padding:2px 6px;border-radius:3px;font-family:'IBM Plex Mono',monospace;white-space:nowrap}
+.pbadge.buy{background:rgba(0,255,200,0.12);color:var(--acc);border:1px solid rgba(0,255,200,0.25)}
+.pbadge.sell{background:rgba(255,69,96,0.12);color:var(--acc3);border:1px solid rgba(255,69,96,0.25)}
+.pbadge.hold{background:rgba(107,135,168,0.08);color:var(--txt3);border:1px solid var(--bdr)}
+.pbadge.lock{background:rgba(245,166,35,0.12);color:var(--acc2);border:1px solid rgba(245,166,35,0.25)}
+.pbadge.off{background:rgba(46,69,98,0.2);color:var(--txt3);border:1px solid var(--bdr)}
+
+/* pair toggle (enable/disable) */
+.ptog{
+  width:36px;height:18px;border-radius:9px;border:none;cursor:pointer;
+  position:relative;transition:all .2s;flex-shrink:0;outline:none
+}
+.ptog.on{background:rgba(0,255,200,0.2);border:1px solid rgba(0,255,200,0.5)}
+.ptog.off{background:rgba(46,69,98,0.3);border:1px solid var(--bdr)}
+.ptog::after{
+  content:'';position:absolute;top:50%;transform:translateY(-50%);
+  width:10px;height:10px;border-radius:50%;transition:all .2s
+}
+.ptog.on::after{left:calc(100% - 14px);background:var(--acc);box-shadow:0 0 5px var(--acc)}
+.ptog.off::after{left:4px;background:var(--txt3)}
+
+/* credits estimate */
+.credits-row{display:flex;align-items:center;justify-content:space-between;
+  padding:6px 10px;background:var(--bg3);border-radius:5px;border:1px solid var(--bdr);
+  margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:9px}
+.cr-label{color:var(--txt3)}
+.cr-val{color:var(--acc4);font-weight:700}
+.cr-saved{color:var(--acc);font-weight:700}
+
+/* ══════════════════════════════════════════
+   SCOREBOARD BAR
+══════════════════════════════════════════ */
+.score-bar{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px
+}
+.sc{
+  background:var(--bg3);border:1px solid var(--bdr);border-radius:6px;
+  padding:10px 8px;text-align:center;position:relative;overflow:hidden
+}
+.sc::before{content:'';position:absolute;bottom:0;left:0;right:0;height:2px}
+.sc.g::before{background:var(--win)}.sc.r::before{background:var(--loss)}
+.sc.b::before{background:var(--run)}.sc.o::before{background:var(--acc2)}
+.scn{font-size:22px;font-weight:800;font-family:'IBM Plex Mono',monospace;line-height:1}
+.scl{font-size:8px;color:var(--txt3);letter-spacing:1.5px;margin-top:4px;font-weight:600;text-transform:uppercase}
+.scn.g{color:var(--win)}.scn.r{color:var(--loss)}.scn.o{color:var(--acc2)}.scn.b{color:var(--run)}
+
+/* ══════════════════════════════════════════
+   FEED
+══════════════════════════════════════════ */
+.feed{display:flex;flex-direction:column;gap:3px;max-height:260px;overflow-y:auto}
+.fitem{
+  background:var(--bg3);border:1px solid var(--bdr);border-radius:5px;
+  padding:7px 10px;display:grid;grid-template-columns:70px 45px 1fr auto auto;
+  align-items:center;gap:6px;font-size:9px;border-left:2px solid transparent;
+  cursor:pointer;transition:background .1s;font-family:'IBM Plex Mono',monospace
+}
+.fitem:hover{background:var(--bg4)}
+.fitem.win{border-left-color:var(--win);background:rgba(0,255,200,0.02)}
+.fitem.loss{border-left-color:var(--loss);background:rgba(255,69,96,0.02)}
+.fitem.running{border-left-color:var(--run)}
+.fitem.expired{border-left-color:var(--txt3)}
+.fsym{font-weight:700;color:var(--txt);font-size:10px}
+.fdir{font-size:8px;font-weight:700;letter-spacing:.5px;padding:1px 5px;border-radius:2px}
+.fdir.buy{background:rgba(0,255,200,0.12);color:var(--acc)}
+.fdir.sell{background:rgba(255,69,96,0.12);color:var(--acc3)}
+.fmeta{color:var(--txt2);font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpnl{font-size:9px;font-weight:700;white-space:nowrap}
+.fpnl.pos{color:var(--win)}.fpnl.neg{color:var(--loss)}.fpnl.neu{color:var(--txt3)}
+.ftime{color:var(--txt3);font-size:8px;white-space:nowrap}
+
+/* ══════════════════════════════════════════
+   CONTROLS
+══════════════════════════════════════════ */
+.btn{
+  padding:7px 12px;border-radius:5px;border:1px solid var(--bdr);
+  background:var(--bg3);color:var(--txt2);
+  font-family:'IBM Plex Mono',monospace;font-size:9px;font-weight:700;
+  letter-spacing:.8px;cursor:pointer;transition:all .15s;
+  text-align:center;text-transform:uppercase;white-space:nowrap
+}
+.btn:hover{border-color:var(--bdr2);color:var(--txt);background:var(--bg4)}
+.btn:active{transform:scale(.97)}
+.btn.p{border-color:rgba(0,255,200,0.4);color:var(--acc);background:rgba(0,255,200,0.06)}
+.btn.p:hover{background:rgba(0,255,200,0.12);box-shadow:0 0 12px rgba(0,255,200,0.1)}
+.btn.d{border-color:rgba(255,69,96,0.4);color:var(--acc3);background:rgba(255,69,96,0.06)}
+.btn.d:hover{background:rgba(255,69,96,0.12)}
+.btn.w{border-color:rgba(245,166,35,0.4);color:var(--acc2);background:rgba(245,166,35,0.06)}
+.btn.w:hover{background:rgba(245,166,35,0.12)}
+.btn.b{border-color:rgba(41,121,255,0.4);color:var(--acc4);background:rgba(41,121,255,0.06)}
+.btn.b:hover{background:rgba(41,121,255,0.12)}
+.btn.running{background:rgba(0,255,200,0.1);color:var(--acc);border-color:var(--acc);animation:gpulse 2s ease-in-out infinite}
+@keyframes gpulse{0%,100%{box-shadow:0 0 0 0 rgba(0,255,200,0.3)}50%{box-shadow:0 0 0 5px transparent}}
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.btn-grid.tri{grid-template-columns:1fr 1fr 1fr}
+.btn-grid.full{grid-template-columns:1fr}
+
+/* ══════════════════════════════════════════
+   FILTERS
+══════════════════════════════════════════ */
+.trow{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--bdr)}
+.trow:last-child{border-bottom:none}
+.tlbl{font-size:10px;color:var(--txt2);letter-spacing:.3px;font-weight:600}
+.tinfo{font-size:8px;color:var(--txt3);font-family:'IBM Plex Mono',monospace;margin-left:4px}
+.tog{position:relative;width:32px;height:17px;flex-shrink:0}
+.tog input{opacity:0;width:0;height:0;position:absolute}
+.ts{position:absolute;inset:0;background:var(--bg4);border-radius:9px;transition:.2s;border:1px solid var(--bdr);cursor:pointer}
+.ts::after{content:'';position:absolute;left:3px;top:3px;width:9px;height:9px;background:var(--txt3);border-radius:50%;transition:.2s}
+.tog input:checked+.ts{background:rgba(0,255,200,0.15);border-color:var(--acc)}
+.tog input:checked+.ts::after{transform:translateX(15px);background:var(--acc);box-shadow:0 0 4px var(--acc)}
+
+/* ══════════════════════════════════════════
+   KILLZONE
+══════════════════════════════════════════ */
+.kz-timeline{display:flex;gap:4px;margin-bottom:8px}
+.kzpill{flex:1;text-align:center;font-size:8px;padding:5px 4px;border-radius:5px;
+  background:var(--bg4);border:1px solid var(--bdr);color:var(--txt3);
+  transition:all .3s;font-family:'IBM Plex Mono',monospace}
+.kzpill.active{background:rgba(0,255,200,0.1);border-color:var(--acc);
+  color:var(--acc);box-shadow:0 0 10px rgba(0,255,200,0.15)}
+.kzpill .kzname{font-size:8px;font-weight:700;letter-spacing:.5px;display:block}
+.kzpill .kztime{font-size:7px;display:block;margin-top:2px;opacity:.7}
+.pr{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bdr)}
+.pr:last-child{border-bottom:none}
+.pk{font-size:9px;color:var(--txt2)}
+.pv{font-size:9px;font-weight:700;color:var(--acc);font-family:'IBM Plex Mono',monospace}
+.pv.r{color:var(--acc3)}.pv.o{color:var(--acc2)}.pv.b{color:var(--acc4)}
+.barlabel{font-size:8px;color:var(--txt3);margin-bottom:4px;font-family:'IBM Plex Mono',monospace;letter-spacing:.5px}
+.barbg{background:var(--bg);border-radius:3px;height:4px;overflow:hidden;border:1px solid var(--bdr)}
+.barfill{height:100%;border-radius:3px;transition:width .6s ease}
+
+/* ══════════════════════════════════════════
+   TRADE GUARD
+══════════════════════════════════════════ */
+.guard-table{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow-y:auto}
+.gitem{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:5px 8px;border-radius:4px;border:1px solid var(--bdr);background:var(--bg3)
+}
+.gitem.locked{border-color:rgba(245,166,35,0.3);background:rgba(245,166,35,0.03)}
+.gitem.disabled{opacity:.4;background:var(--bg)}
+.gsym{font-size:9px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:var(--txt2)}
+.gstatus{font-size:8px;font-family:'IBM Plex Mono',monospace;padding:2px 7px;border-radius:3px;font-weight:700}
+.gstatus.locked{background:rgba(245,166,35,0.12);color:var(--acc2);border:1px solid rgba(245,166,35,0.3)}
+.gstatus.free{background:rgba(0,255,200,0.07);color:var(--txt3);border:1px solid var(--bdr)}
+.gstatus.off{background:rgba(46,69,98,0.15);color:var(--txt3);border:1px solid var(--bdr)}
+
+/* ══════════════════════════════════════════
+   LEARNING GRID
+══════════════════════════════════════════ */
+.learn-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.lcard{background:var(--bg3);border:1px solid var(--bdr);border-radius:5px;padding:7px 9px}
+.lcard.warning{border-color:rgba(245,166,35,0.35)}
+.lcard.danger{border-color:rgba(255,69,96,0.35)}
+.lsym{font-size:9px;font-weight:700;color:var(--txt);font-family:'IBM Plex Mono',monospace}
+.lbar{height:3px;border-radius:2px;background:var(--bdr);margin:5px 0;overflow:hidden}
+.lbarfill{height:100%;border-radius:2px;transition:width .5s}
+.lstat{font-size:8px;color:var(--txt3);font-family:'IBM Plex Mono',monospace;display:flex;justify-content:space-between}
+
+/* ══════════════════════════════════════════
+   LOG PILL FILTERS
+══════════════════════════════════════════ */
+.log-pill{
+  padding:2px 8px;border-radius:3px;border:1px solid var(--bdr);
+  background:var(--bg3);color:var(--txt3);
+  font-family:'IBM Plex Mono',monospace;font-size:8px;font-weight:700;
+  letter-spacing:.5px;cursor:pointer;transition:all .15s;text-transform:uppercase
+}
+.log-pill:hover{border-color:var(--bdr2);color:var(--txt)}
+.log-pill.active{border-color:var(--acc);color:var(--acc);background:rgba(0,255,200,0.07)}
+.log-pill#lf-acc.active{border-color:var(--acc);color:var(--acc);background:rgba(0,255,200,0.07)}
+.log-pill#lf-warn.active{border-color:var(--acc2);color:var(--acc2);background:rgba(245,166,35,0.07)}
+.log-pill#lf-err.active{border-color:var(--acc3);color:var(--acc3);background:rgba(255,69,96,0.07)}
+.log-pill#lf-info.active{border-color:var(--acc4);color:var(--acc4);background:rgba(41,121,255,0.07)}
+.log-pill#lf-t.active{border-color:var(--bdr2);color:var(--txt2);background:rgba(255,255,255,0.03)}
+
+/* full log row */
+.log-row{
+  display:grid;grid-template-columns:125px 48px 1fr;
+  align-items:start;gap:6px;padding:5px 14px;
+  border-bottom:1px solid rgba(26,40,64,0.5);transition:background .1s;
+  line-height:1.5
+}
+.log-row:hover{background:var(--bg3)}
+.log-row.lvl-acc{border-left:2px solid var(--acc)}
+.log-row.lvl-warn{border-left:2px solid var(--acc2)}
+.log-row.lvl-err{border-left:2px solid var(--acc3)}
+.log-row.lvl-info{border-left:2px solid var(--acc4)}
+.log-row.lvl-t{border-left:2px solid var(--bdr)}
+.log-ts{color:var(--txt3);font-size:8px;white-space:nowrap;padding-top:1px}
+.log-lbl{font-size:8px;font-weight:700;letter-spacing:.5px;padding:1px 5px;
+  border-radius:2px;text-align:center;white-space:nowrap;align-self:start}
+.log-lbl.acc{background:rgba(0,255,200,0.1);color:var(--acc)}
+.log-lbl.warn{background:rgba(245,166,35,0.1);color:var(--acc2)}
+.log-lbl.err{background:rgba(255,69,96,0.1);color:var(--acc3)}
+.log-lbl.info{background:rgba(41,121,255,0.1);color:var(--acc4)}
+.log-lbl.t{background:rgba(255,255,255,0.03);color:var(--txt3)}
+.log-msg{color:var(--txt);word-break:break-word;font-size:9px;line-height:1.6}
+.log-msg .hi-al{color:var(--acc5)}
+.log-msg .hi-guard{color:var(--acc2)}
+.log-msg .hi-gate{color:var(--acc4)}
+.log-msg .hi-td{color:var(--txt2)}
+
+
+/* ══════════════════════════════════════════
+   SYMBOL STATS TABLE
+══════════════════════════════════════════ */
+.sym-table{width:100%;border-collapse:collapse;font-size:9px}
+.sym-table th{text-align:left;padding:4px 7px;color:var(--txt3);font-size:8px;
+  letter-spacing:1px;font-family:'IBM Plex Mono',monospace;border-bottom:1px solid var(--bdr)}
+.sym-table td{padding:5px 7px;border-bottom:1px solid var(--bdr);
+  font-family:'IBM Plex Mono',monospace;font-size:9px}
+.sym-table tr:last-child td{border-bottom:none}
+.sym-table tr:hover td{background:var(--bg3)}
+
+/* ══════════════════════════════════════════
+   MODAL
+══════════════════════════════════════════ */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);
+  z-index:999;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+.overlay.show{display:flex}
+.modal{background:var(--bg2);border:1px solid rgba(0,255,200,0.25);border-radius:10px;
+  padding:20px;width:360px;max-width:95vw;max-height:90vh;overflow-y:auto;
+  box-shadow:0 0 50px rgba(0,255,200,0.08)}
+.mtitle{font-size:11px;font-weight:700;letter-spacing:2px;color:var(--acc);
+  margin-bottom:14px;font-family:'IBM Plex Mono',monospace;display:flex;align-items:center;gap:8px}
+
+/* ══════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════ */
+.toast{position:fixed;bottom:18px;right:18px;background:var(--bg2);
+  border:1px solid var(--acc);border-radius:6px;padding:8px 14px;
+  font-size:9px;color:var(--acc);z-index:9999;
+  transform:translateY(60px);transition:transform .25s ease;
+  pointer-events:none;font-family:'IBM Plex Mono',monospace}
+.toast.show{transform:translateY(0)}
+.toast.err{border-color:var(--acc3);color:var(--acc3)}
+.toast.warn{border-color:var(--acc2);color:var(--acc2)}
+
+/* ══════════════════════════════════════════
+   MISC
+══════════════════════════════════════════ */
+.sep{display:flex;align-items:center;gap:8px;padding:5px 0}
+.sepl{flex:1;height:1px;background:var(--bdr)}
+.sept{font-size:8px;color:var(--txt3);letter-spacing:1px;white-space:nowrap;font-family:'IBM Plex Mono',monospace}
+.badge{font-size:8px;padding:1px 6px;border-radius:3px;font-family:'IBM Plex Mono',monospace;font-weight:700}
+.badge.new{background:rgba(0,255,200,0.1);color:var(--acc);border:1px solid rgba(0,255,200,0.3)}
+.badge.info{background:rgba(41,121,255,0.1);color:var(--acc4);border:1px solid rgba(41,121,255,0.3)}
+.section-lbl{font-size:8px;color:var(--txt3);letter-spacing:1.5px;font-family:'IBM Plex Mono',monospace;text-transform:uppercase;margin-bottom:5px}
+.introw{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.spacer{height:4px}
+</style>
+</head>
+<body>
+<div id="debug-bar" style="display:none;background:#1a0a0a;border:1px solid #ff4560;border-radius:6px;padding:10px 14px;margin:8px;font-family:'IBM Plex Mono',monospace;font-size:10px;color:#ff4560;z-index:9999;position:relative">
+  <div style="font-weight:700;margin-bottom:6px">&#9888; CONNECTION ERRORS (debug)</div>
+  <div id="debug-log" style="display:flex;flex-direction:column;gap:3px;max-height:160px;overflow-y:auto"></div>
+  <button onclick="document.getElementById('debug-bar').style.display='none'" style="margin-top:8px;background:rgba(255,69,96,0.15);border:1px solid #ff4560;color:#ff4560;padding:3px 10px;border-radius:3px;cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:9px">HIDE</button>
+</div>
+<div class="dash">
+
+<!-- ═══════════════ TOPBAR ═══════════════ -->
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="logo">
+      ▸ AI/SIGNAL/ENGINE
+      <span class="logo-v">v6</span>
+    </div>
+    <div class="credits-badge" id="active-pairs-badge">13 PAIRS ACTIVE</div>
+  </div>
+  <div class="status-row">
+    <span class="dot gray" id="d-api"></span><span class="stxt" id="s-api">API</span>
+    <div class="vsep"></div>
+    <span class="dot gray" id="d-bot"></span><span class="stxt" id="s-bot">BOT IDLE</span>
+    <div class="vsep"></div>
+    <span class="dot gray" id="d-ws"></span><span class="stxt">LIVE</span>
+    <div class="vsep"></div>
+    <span class="stxt" id="open-badge" style="color:var(--acc2)">0 OPEN</span>
+    <div class="vsep"></div>
+    <span class="stxt" id="mode-lbl" style="color:var(--acc5)">NORMAL MODE</span>
+  </div>
+  <div class="clock" id="clock">--:--:--</div>
+</div>
+
+<!-- ═══════════════ MAIN GRID ═══════════════ -->
+<div class="main-grid">
+
+  <!-- ═ LEFT: PAIRS PANEL ═ -->
+  <div class="panel">
+    <div class="ph">
+      <span class="pt">◈ Pairs <span class="badge info" id="pair-count-badge">13 / 13</span></span>
+      <div class="ph-actions">
+        <button class="btn" style="font-size:8px;padding:3px 8px" onclick="enableAllPairs()">ALL ON</button>
+        <button class="btn" style="font-size:8px;padding:3px 8px" onclick="disableAllPairs()">ALL OFF</button>
+      </div>
+    </div>
+    <div class="pb" style="padding:8px">
+      <div class="pair-grid" id="pair-grid" style="max-height:420px;overflow-y:auto">
+        <!-- injected by JS -->
+      </div>
+      <div class="credits-row">
+        <span class="cr-label">ACTIVE PAIRS</span>
+        <span class="cr-val" id="cr-active">13 / 13</span>
+        <span style="color:var(--txt3);font-size:8px">·</span>
+        <span class="cr-label">API CALLS SAVED</span>
+        <span class="cr-saved" id="cr-saved">0 / scan</span>
+      </div>
+      <div style="margin-top:6px;padding:6px 10px;background:var(--bg3);border:1px solid var(--bdr);border-radius:5px;font-size:8px;color:var(--txt3);font-family:'IBM Plex Mono',monospace;line-height:1.7">
+        Toggle pairs OFF to skip scanning &amp; save API credits. Disabled pairs are skipped in the bot loop and excluded from batch fetches when all in a group are off.
+      </div>
+    </div>
+  </div>
+
+  <!-- ═ MID: FEED + CONTROLS ═ -->
+  <div class="mid-col">
+
+    <!-- SCOREBOARD -->
+    <div class="panel">
+      <div class="ph">
+        <span class="pt">⊞ Scoreboard</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <span class="stxt" id="feed-running" style="color:var(--run)">0 RUNNING</span>
+          <span style="color:var(--txt3);font-size:9px">|</span>
+          <span class="stxt" id="feed-win" style="color:var(--win)">0 WIN</span>
+          <span style="color:var(--txt3);font-size:9px">|</span>
+          <span class="stxt" id="feed-loss" style="color:var(--loss)">0 LOSS</span>
+        </div>
+      </div>
+      <div class="pb">
+        <div class="score-bar">
+          <div class="sc g"><div class="scn g" id="sc-w">—</div><div class="scl">WINS</div></div>
+          <div class="sc r"><div class="scn r" id="sc-l">—</div><div class="scl">LOSSES</div></div>
+          <div class="sc b"><div class="scn b" id="sc-r">—</div><div class="scl">RUNNING</div></div>
+          <div class="sc o"><div class="scn o" id="sc-wr">—</div><div class="scl">WIN RATE</div></div>
+        </div>
+        <div>
+          <div class="barlabel">WIN RATE GAUGE</div>
+          <div class="barbg"><div class="barfill" id="wr-bar" style="width:0%;background:linear-gradient(90deg,var(--acc4),var(--acc))"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LIVE FEED -->
+    <div class="panel" style="flex:1">
+      <div class="ph">
+        <span class="pt">◈ Live Signal Feed</span>
+        <button class="btn b" style="font-size:8px;padding:3px 8px" onclick="fetchFeed()">↻ REFRESH</button>
+      </div>
+      <div class="pb">
+        <div class="feed" id="feed">
+          <div style="color:var(--txt3);font-size:9px;font-family:'IBM Plex Mono',monospace;padding:8px 0">Waiting for signals...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="panel">
+      <div class="ph"><span class="pt">⚡ Controls</span></div>
+      <div class="pb" style="display:flex;flex-direction:column;gap:6px">
+        <div class="btn-grid">
+          <button class="btn p" id="btn-start" onclick="startBot()">▶ START BOT</button>
+          <button class="btn d" onclick="stopBot()">■ STOP BOT</button>
+        </div>
+        <div class="btn-grid">
+          <button class="btn w" onclick="forceScan()">⟳ FORCE SCAN</button>
+          <button class="btn" onclick="fetchReport()">📋 REPORT</button>
+        </div>
+        <div class="btn-grid">
+          <button class="btn" onclick="clearOpenSignals()">⌫ CLEAR OPEN</button>
+          <button class="btn" onclick="showLearningModal()">🧠 LEARNING</button>
+        </div>
+        <div class="sep"><div class="sepl"></div><span class="sept">SCAN INTERVAL</span><div class="sepl"></div></div>
+        <div class="introw" id="introw">
+          <button class="btn" id="i1"  onclick="setInterval_(1)">1 MIN</button>
+          <button class="btn p" id="i5" onclick="setInterval_(5)">5 MIN</button>
+          <button class="btn" id="i15" onclick="setInterval_(15)">15 MIN</button>
+          <button class="btn" id="i60" onclick="setInterval_(60)">1 HOUR</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═ RIGHT COL ═ -->
+  <div class="right-col">
+
+    <!-- FILTERS -->
+    <div class="panel">
+      <div class="ph"><span class="pt">◉ Signal Filters</span></div>
+      <div class="pb">
+        <div class="trow"><span class="tlbl">KILLZONE GATE<span class="tinfo">London/NY only</span></span><label class="tog"><input type="checkbox" id="f-kz" onchange="pushFilter()"><span class="ts"></span></label></div>
+        <div class="trow"><span class="tlbl">CALENDAR BLOCK<span class="tinfo">high impact events</span></span><label class="tog"><input type="checkbox" id="f-cal" checked onchange="pushFilter()"><span class="ts"></span></label></div>
+        <div class="trow"><span class="tlbl">SPREAD FILTER<span class="tinfo">skip wide spreads</span></span><label class="tog"><input type="checkbox" id="f-spread" checked onchange="pushFilter()"><span class="ts"></span></label></div>
+        <div class="trow"><span class="tlbl">VOLATILITY<span class="tinfo">require ATR &gt; 0</span></span><label class="tog"><input type="checkbox" id="f-vol" checked onchange="pushFilter()"><span class="ts"></span></label></div>
+        <div class="trow"><span class="tlbl">MARKET QUALITY</span><label class="tog"><input type="checkbox" id="f-mq" checked onchange="pushFilter()"><span class="ts"></span></label></div>
+        <div class="trow"><span class="tlbl">REGIME FILTER<span class="tinfo">skip VOLATILE</span></span><label class="tog"><input type="checkbox" id="f-reg" checked onchange="pushFilter()"><span class="ts"></span></label></div>
+        <div class="trow"><span class="tlbl">MTF CONFIRM<span class="tinfo">multi-timeframe</span></span><label class="tog"><input type="checkbox" id="f-mtf" checked onchange="pushFilter()"><span class="ts"></span></label></div>
+        <div class="trow"><span class="tlbl">TELEGRAM ALERTS</span><label class="tog"><input type="checkbox" id="f-tg" checked onchange="pushFilter()"><span class="ts"></span></label></div>
+      </div>
+    </div>
+
+    <!-- KILLZONES -->
+    <div class="panel">
+      <div class="ph"><span class="pt">⏱ Session Killzones</span></div>
+      <div class="pb">
+        <div class="kz-timeline">
+          <div class="kzpill" id="kz-Asian"><span class="kzname">ASIAN</span><span class="kztime">00–03</span></div>
+          <div class="kzpill" id="kz-London"><span class="kzname">LONDON</span><span class="kztime">08–10</span></div>
+          <div class="kzpill" id="kz-NYOpen"><span class="kzname">NY OPEN</span><span class="kztime">13–15</span></div>
+          <div class="kzpill" id="kz-NYClose"><span class="kzname">NY CLOSE</span><span class="kztime">19–20</span></div>
+        </div>
+        <div class="pr"><span class="pk">ACTIVE ZONE</span><span class="pv" id="kz-active">NONE</span></div>
+        <div class="pr"><span class="pk">UTC TIME</span><span class="pv" id="utc-t">—</span></div>
+        <div class="pr"><span class="pk">NEXT ZONE</span><span class="pv o" id="kz-next">—</span></div>
+        <div class="pr"><span class="pk">TIME UNTIL</span><span class="pv o" id="kz-until">—</span></div>
+        <div class="spacer"></div>
+        <div class="barlabel">SESSION PROGRESS</div>
+        <div class="barbg"><div class="barfill" id="kz-prog" style="width:0%;background:var(--acc2)"></div></div>
+      </div>
+    </div>
+
+    <!-- TRADE GUARD -->
+    <div class="panel">
+      <div class="ph">
+        <span class="pt">🔒 Trade Guard <span class="badge new">1-per-pair</span></span>
+      </div>
+      <div class="pb" style="padding:6px">
+        <div class="guard-table" id="guard-list">
+          <div style="color:var(--txt3);font-size:9px;font-family:'IBM Plex Mono',monospace;padding:4px">Waiting for data...</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════ BOTTOM ROW ═══════════════ -->
+<div class="bottom-grid">
+
+  <!-- AUTO-LEARNING -->
+  <div class="panel">
+    <div class="ph"><span class="pt">🧠 Auto-Learning <span class="badge new">AI</span></span></div>
+    <div class="pb">
+      <div style="font-size:8px;color:var(--txt3);font-family:'IBM Plex Mono',monospace;margin-bottom:8px">
+        Min probability raised after losses. Resets on wins.
+      </div>
+      <div class="learn-grid" id="learn-grid">
+        <div style="color:var(--txt3);font-size:9px;font-family:'IBM Plex Mono',monospace;grid-column:span 2">Start bot to build learning data...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PER-SYMBOL STATS -->
+  <div class="panel">
+    <div class="ph"><span class="pt">◈ Per-Symbol Stats</span></div>
+    <div class="pb" style="padding:6px">
+      <table class="sym-table">
+        <thead><tr><th>SYMBOL</th><th>W</th><th>L</th><th>WR%</th><th>TOTAL</th><th>REGIME</th></tr></thead>
+        <tbody id="sym-stats-body">
+          <tr><td colspan="6" style="color:var(--txt3);text-align:center;padding:10px">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══════════════ FULL LOG PANEL ═══════════════ -->
+<div class="panel" style="margin-top:0">
+  <div class="ph" style="flex-wrap:wrap;gap:8px">
+    <span class="pt">▸ System Log
+      <span class="badge info" id="log-count-badge">0 entries</span>
+    </span>
+    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+      <button class="log-pill active" id="lf-all"  onclick="setLogFilter('all')">ALL</button>
+      <button class="log-pill" id="lf-acc"  onclick="setLogFilter('acc')">● SIGNAL</button>
+      <button class="log-pill" id="lf-warn" onclick="setLogFilter('warn')">● WARN</button>
+      <button class="log-pill" id="lf-err"  onclick="setLogFilter('err')">● ERROR</button>
+      <button class="log-pill" id="lf-info" onclick="setLogFilter('info')">● INFO</button>
+      <button class="log-pill" id="lf-t"    onclick="setLogFilter('t')">● TRACE</button>
+      <div style="width:1px;height:18px;background:var(--bdr)"></div>
+      <input id="log-search" type="text" placeholder="search logs…"
+        oninput="renderLogView()"
+        style="background:var(--bg3);border:1px solid var(--bdr);color:var(--txt);
+               font-family:'IBM Plex Mono',monospace;font-size:9px;padding:3px 8px;
+               border-radius:4px;outline:none;width:140px">
+      <div style="width:1px;height:18px;background:var(--bdr)"></div>
+      <label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:9px;color:var(--txt2);font-family:'IBM Plex Mono',monospace">
+        <input type="checkbox" id="log-autoscroll" checked style="accent-color:var(--acc)"> AUTO↓
+      </label>
+      <div style="width:1px;height:18px;background:var(--bdr)"></div>
+      <button class="btn" style="font-size:8px;padding:3px 8px" onclick="clearLog()">⌫ CLEAR</button>
+      <button class="btn" style="font-size:8px;padding:3px 8px" onclick="fetchLog()">↻ REFRESH</button>
+    </div>
+  </div>
+  <!-- stats strip -->
+  <div id="log-stats-strip" style="display:flex;gap:14px;padding:5px 14px;
+    background:rgba(0,0,0,0.25);border-bottom:1px solid var(--bdr);flex-wrap:wrap">
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--txt3)">SIGNALS <span id="ls-acc"  style="color:var(--acc);font-weight:700">0</span></span>
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--txt3)">WARN    <span id="ls-warn" style="color:var(--acc2);font-weight:700">0</span></span>
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--txt3)">ERRORS  <span id="ls-err"  style="color:var(--acc3);font-weight:700">0</span></span>
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--txt3)">INFO    <span id="ls-info" style="color:var(--acc4);font-weight:700">0</span></span>
+    <span style="font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--txt3)">TRACE   <span id="ls-t"    style="color:var(--txt3);font-weight:700">0</span></span>
+    <span style="margin-left:auto;font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--txt3)">LAST: <span id="ls-last" style="color:var(--txt2)">—</span></span>
+  </div>
+  <!-- log body -->
+  <div id="log-full" style="
+    background:var(--bg);min-height:320px;max-height:560px;overflow-y:auto;
+    font-family:'IBM Plex Mono',monospace;font-size:9px;line-height:1;
+    padding:2px 0;
+  ">
+    <div style="color:var(--txt3);padding:10px 14px">Waiting for logs...</div>
+  </div>
+</div>
+
+</div><!-- /dash -->
+
+<!-- MODAL -->
+<div class="overlay" id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="mtitle" id="mtitle">—</div>
+    <div id="mbody"></div>
+    <button class="btn d" style="width:100%;margin-top:14px" onclick="closeModal()">✕ CLOSE</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── GLOBAL ERROR CATCHER ───────────────────────────────────────
+window.onerror = function(msg, src, line, col, err) {
+  const bar = document.getElementById('debug-bar');
+  const log = document.getElementById('debug-log');
+  if (bar) bar.style.display = 'block';
+  if (log) {
+    const d = document.createElement('div');
+    d.style.cssText = 'padding:2px 0;border-bottom:1px solid rgba(255,69,96,0.2);color:#ff4560';
+    d.textContent = 'JS ERROR line '+line+': '+msg;
+    log.appendChild(d);
+  }
+  return false;
+};
+window.onunhandledrejection = function(e) {
+  const bar = document.getElementById('debug-bar');
+  const log = document.getElementById('debug-log');
+  if (bar) bar.style.display = 'block';
+  if (log) {
+    const d = document.createElement('div');
+    d.style.cssText = 'padding:2px 0;border-bottom:1px solid rgba(255,69,96,0.2);color:#ff9900';
+    d.textContent = 'PROMISE ERROR: '+(e.reason||e);
+    log.appendChild(d);
+  }
+};
+
+// ── DEBUG HELPER ───────────────────────────────────────────────
+function dbg(msg) {
+  const bar = document.getElementById('debug-bar');
+  const log = document.getElementById('debug-log');
+  bar.style.display = 'block';
+  const d = document.createElement('div');
+  d.style.cssText = 'padding:2px 0;border-bottom:1px solid rgba(255,69,96,0.2)';
+  d.textContent = new Date().toLocaleTimeString() + ' — ' + msg;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ── CONFIG ─────────────────────────────────────────────────────
+const API    = "/api";
+const WS_URL = (location.protocol==="https:"?"wss://":"ws://") + location.host + "/ws";
+
+const ALL_SYMBOLS = [
+  "EURUSD","GBPUSD","USDJPY","GOLD","AUDUSD","USDCAD",
+  "USDCHF","NZDUSD","EURGBP","GBPJPY","BTCUSD","ETHUSD",
+  "EURJPY"
+];
+const CRYPTO_SYMS = ["BTCUSD","ETHUSD"];
+const JPY_SYMS    = ["USDJPY","GBPJPY","EURJPY"];
+
+let ws, scanInterval = 5;
+let latestSignals = {};
+let openSymbols   = new Set();
+let disabledPairs = new Set();  // pairs toggled OFF from GUI
+
+// ── LOG STATE (declared early to avoid hoisting errors) ────────
+let _logBuffer = [];
+let _logFilter  = "all";
+const LOG_VIEW_LIMIT = 1000;
+const LOG_LEVEL_MAP = {
+  acc:  { label:"SIGNAL", cls:"acc" },
+  warn: { label:"WARN",   cls:"warn" },
+  err:  { label:"ERROR",  cls:"err" },
+  info: { label:"INFO",   cls:"info" },
+  t:    { label:"TRACE",  cls:"t" },
+};
+
+// ── TOAST ──────────────────────────────────────────────────────
+function toast(msg, type="ok") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "toast show" + (type==="err"?" err":type==="warn"?" warn":"");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.className = "toast", 3000);
+}
+
+// ── CLOCK + UTC ────────────────────────────────────────────────
+function pad(n){ return String(n).padStart(2,"0"); }
+const KZS = { Asian:[0,3], London:[8,10], NYOpen:[13,15], NYClose:[19,20] };
+function updateClock() {
+  const now = new Date();
+  document.getElementById("clock").textContent = now.toTimeString().slice(0,8);
+  const h = now.getUTCHours(), m = now.getUTCMinutes();
+  document.getElementById("utc-t").textContent = pad(h)+":"+pad(m)+" UTC";
+  updateKillzones(h, m);
+}
+setInterval(updateClock, 1000);
+try { updateClock(); } catch(e) { dbg("updateClock ERROR: "+e); }
+
+// ── KILLZONES ──────────────────────────────────────────────────
+function updateKillzones(h, m) {
+  let active = null;
+  for (const [name,[s,e]] of Object.entries(KZS)) {
+    const el = document.getElementById("kz-"+name);
+    if (h>=s && h<e) { active=name; if(el) el.className="kzpill active"; }
+    else if (el) el.className="kzpill";
+  }
+  document.getElementById("kz-active").textContent = active ? active.replace("NY","NY ") : "NONE";
+  if (!active) {
+    let best="", mins=9999, nowM=h*60+m;
+    for (const [name,[s]] of Object.entries(KZS)) {
+      const sm=s*60, diff=sm>nowM?sm-nowM:(24*60-nowM+sm);
+      if(diff<mins){mins=diff;best=name;}
+    }
+    document.getElementById("kz-next").textContent  = best.replace("NY","NY ");
+    document.getElementById("kz-until").textContent = mins+" min";
+    document.getElementById("kz-prog").style.width  = "0%";
+  } else {
+    const [s,e]=KZS[active];
+    const prog=((h-s)*60+m)/((e-s)*60)*100;
+    document.getElementById("kz-prog").style.width = Math.min(prog,100).toFixed(1)+"%";
+    document.getElementById("kz-next").textContent  = "—";
+    document.getElementById("kz-until").textContent = "—";
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// PAIR GRID — enable / disable
+// ══════════════════════════════════════════════════════════════
+function buildPairGrid() {
+  const grid = document.getElementById("pair-grid");
+  if (!grid) { dbg("pair-grid element not found!"); return; }
+  grid.innerHTML = "";
+  ALL_SYMBOLS.forEach(sym => {
+    const row = document.createElement("div");
+    row.id = "prow-"+sym;
+    row.className = "prow active";
+    row.innerHTML = `
+      <div class="pinfo" style="cursor:pointer" onclick="showSignalDetail('${sym}')">
+        <span class="pname">${sym}</span>
+        <span class="pprice" id="pprice-${sym}">—</span>
+        <span class="pprob"  id="pprob-${sym}"></span>
+      </div>
+      <div class="pside">
+        <span class="pbadge hold" id="pbadge-${sym}">—</span>
+      </div>
+      <label class="tog pair-control" title="Toggle ${sym} scanning" style="cursor:pointer">
+        <input type="checkbox" id="ptog-${sym}" checked
+          onchange="togglePair('${sym}',event)">
+        <span class="ts"></span>
+      </label>
+    `;
+    grid.appendChild(row);
+  });
+  updateCreditsEstimate();
+}
+
+function togglePair(sym, e) {
+  e.stopPropagation();
+  const cb = document.getElementById("ptog-"+sym);
+  const wantOn = cb ? cb.checked : disabledPairs.has(sym);
+  if (wantOn) {
+    // turning ON
+    disabledPairs.delete(sym);
+  } else {
+    // turning OFF — block if open trade
+    if (openSymbols.has(sym)) {
+      toast(sym+" has open trade — cannot disable","warn");
+      if (cb) cb.checked = true; // revert checkbox
+      return;
+    }
+    disabledPairs.add(sym);
+  }
+  applyPairUI(sym);
+  updateCreditsEstimate();
+  pushFilter();
+  toast(sym+" "+(disabledPairs.has(sym)?"OFF":"ON"), disabledPairs.has(sym)?"warn":"ok");
+}
+
+function applyPairUI(sym) {
+  const cb   = document.getElementById("ptog-"+sym);
+  const row  = document.getElementById("prow-"+sym);
+  const bdg  = document.getElementById("pbadge-"+sym);
+  const isOff = disabledPairs.has(sym);
+  // sync checkbox
+  if (cb) cb.checked = !isOff;
+  if (isOff) {
+    if (row) row.className = "prow disabled";
+    if (bdg) { bdg.className = "pbadge off"; bdg.textContent = "OFF"; }
+  } else if (latestSignals[sym]) {
+    updateSymbolCard(latestSignals[sym]);
+  } else {
+    if (row) row.className = "prow active";
+    if (bdg) { bdg.className = "pbadge hold"; bdg.textContent = "--"; }
+  }
+  updateGuardPanel();
+  const active = ALL_SYMBOLS.length - disabledPairs.size;
+  document.getElementById("pair-count-badge").textContent = active+" / "+ALL_SYMBOLS.length;
+  document.getElementById("active-pairs-badge").textContent = active+" PAIRS ACTIVE";
+}
+
+function enableAllPairs() {
+  disabledPairs.clear();
+  ALL_SYMBOLS.forEach(sym => applyPairUI(sym));
+  updateCreditsEstimate();
+  pushFilter();
+  toast("All pairs enabled");
+}
+
+function disableAllPairs() {
+  // Only disable pairs without open trades
+  let blocked = 0;
+  ALL_SYMBOLS.forEach(sym => {
+    if (openSymbols.has(sym)) { blocked++; return; }
+    disabledPairs.add(sym);
+    applyPairUI(sym);
+  });
+  updateCreditsEstimate();
+  pushFilter();
+  toast(blocked ? blocked+" pairs kept (open trades)":"All pairs disabled","warn");
+}
+
+function updateCreditsEstimate() {
+  const active  = ALL_SYMBOLS.length - disabledPairs.size;
+  const saved   = ALL_SYMBOLS.length - active;
+  // Each scan = 3 timeframes × ceil(active/7) groups
+  const groups  = Math.ceil(active / 7);
+  const calls   = groups * 3;  // 5min + 15min + 1h
+  const total   = Math.ceil(ALL_SYMBOLS.length / 7) * 3;
+  document.getElementById("cr-active").textContent  = active+" / "+ALL_SYMBOLS.length;
+  document.getElementById("cr-saved").textContent   = "~"+(total-calls)+" / scan";
+}
+
+// ══════════════════════════════════════════════════════════════
+// SYMBOL CARD updates
+// ══════════════════════════════════════════════════════════════
+function updateAllSymbolCards() {
+  ALL_SYMBOLS.forEach(sym => {
+    const sig = latestSignals[sym];
+    if (sig) updateSymbolCard(sig);
+  });
+}
+
+function updateSymbolCard(sig) {
+  const sym   = sig.symbol;
+  const bdg   = document.getElementById("pbadge-"+sym);
+  const row   = document.getElementById("prow-"+sym);
+  const price = document.getElementById("pprice-"+sym);
+  const prob  = document.getElementById("pprob-"+sym);
+  if (!bdg) return;
+  if (disabledPairs.has(sym)) return; // don't overwrite OFF badge
+
+  const dir    = (sig.signal||"").toLowerCase();
+  const isOpen = sig.result==="RUNNING" && (dir==="buy"||dir==="sell");
+
+  bdg.className = "pbadge " + (isOpen?"lock":dir==="buy"?"buy":dir==="sell"?"sell":"hold");
+  bdg.textContent = isOpen ? "🔒 "+sig.signal : sig.signal;
+
+  if (row) {
+    row.className = "prow " +
+      (isOpen?"locked":dir==="buy"?"has-buy":dir==="sell"?"has-sell":"active");
+  }
+  if (price && sig.entry) price.textContent = sig.entry;
+  if (prob && sig.probability) prob.textContent = sig.probability+"% prob";
+}
+
+// ══════════════════════════════════════════════════════════════
+// FEED
+// ══════════════════════════════════════════════════════════════
+async function fetchFeed() {
+  try {
+    const r = await fetch(API+"/signals");
+    const d = await r.json();
+    const feed = document.getElementById("feed");
+    feed.innerHTML = "";
+    let running=0, wins=0, losses=0;
+    openSymbols.clear();
+    d.slice(0,50).forEach(sig => {
+      if (sig.result==="RUNNING") { running++; openSymbols.add(sig.symbol); }
+      if (sig.result==="WIN")   wins++;
+      if (sig.result==="LOSS")  losses++;
+      feed.appendChild(makeFeedItem(sig));
+      latestSignals[sig.symbol] = sig;
+    });
+    document.getElementById("feed-running").textContent = running+" RUNNING";
+    document.getElementById("feed-win").textContent     = wins+" WIN";
+    document.getElementById("feed-loss").textContent    = losses+" LOSS";
+    document.getElementById("open-badge").textContent   = running+" OPEN";
+    updateAllSymbolCards();
+    updateGuardPanel();
+    updateRegimeInTable();
+  } catch(e) { dbg("fetchFeed FAILED: "+e); }
+}
+
+function makeFeedItem(sig) {
+  const cls = sig.result==="WIN"?"win":sig.result==="LOSS"?"loss":sig.result==="EXPIRED"?"expired":"running";
+  const dir = (sig.signal||"").toLowerCase();
+  const rr  = sig.sl && sig.tp && sig.entry
+    ? (Math.abs(sig.tp-sig.entry)/Math.max(Math.abs(sig.entry-sig.sl),0.0001)).toFixed(1)+"R" : "—";
+  let meta, pnl="", pnlCls="neu";
+  if (sig.result==="WIN")       { meta=`TP ✓ | e:${sig.entry}`; pnl="+WIN"; pnlCls="pos"; }
+  else if (sig.result==="LOSS") { meta=`SL ✗ | e:${sig.entry}`; pnl="-LOSS"; pnlCls="neg"; }
+  else                          { meta=`E:${sig.entry} TP:${sig.tp} SL:${sig.sl}`; pnl=rr; }
+  const time = sig.time ? sig.time.slice(11,16) : "--:--";
+  const el = document.createElement("div");
+  el.className = `fitem ${cls}`;
+  el.innerHTML = `
+    <span class="fsym">${sig.symbol}</span>
+    <span class="fdir ${dir}">${sig.signal}</span>
+    <span class="fmeta">${meta}</span>
+    <span class="fpnl ${pnlCls}">${pnl}</span>
+    <span class="ftime">${time}</span>
+  `;
+  el.onclick = () => showSignalDetailData(sig);
+  return el;
+}
+
+function appendFeedItem(sig) {
+  const feed = document.getElementById("feed");
+  const el = makeFeedItem(sig);
+  feed.insertBefore(el, feed.firstChild);
+  if (feed.children.length > 50) feed.removeChild(feed.lastChild);
+  latestSignals[sig.symbol] = sig;
+  if (sig.result==="RUNNING") openSymbols.add(sig.symbol);
+  updateSymbolCard(sig);
+  updateGuardPanel();
+}
+
+// ══════════════════════════════════════════════════════════════
+// TRADE GUARD PANEL
+// ══════════════════════════════════════════════════════════════
+function updateGuardPanel() {
+  const list = document.getElementById("guard-list");
+  list.innerHTML = "";
+  ALL_SYMBOLS.forEach(sym => {
+    const isLocked   = openSymbols.has(sym);
+    const isDisabled = disabledPairs.has(sym);
+    const el = document.createElement("div");
+    el.className = "gitem" + (isLocked?" locked":isDisabled?" disabled":"");
+    el.innerHTML = `
+      <span class="gsym" style="color:${isDisabled?"var(--txt3)":isLocked?"var(--acc2)":"var(--txt2)"}">${sym}</span>
+      <span class="gstatus ${isDisabled?"off":isLocked?"locked":"free"}">
+        ${isDisabled?"⊘ OFF":isLocked?"🔒 LOCKED":"FREE"}
+      </span>
+    `;
+    list.appendChild(el);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// SCOREBOARD
+// ══════════════════════════════════════════════════════════════
+async function fetchScoreboard() {
+  try {
+    const r = await fetch(API+"/scoreboard");
+    const d = await r.json();
+    document.getElementById("sc-w").textContent   = d.wins;
+    document.getElementById("sc-l").textContent   = d.losses;
+    document.getElementById("sc-r").textContent   = d.running;
+    document.getElementById("sc-wr").textContent  = d.win_rate+"%";
+    document.getElementById("wr-bar").style.width = Math.min(d.win_rate,100)+"%";
+    const wr = d.win_rate;
+    let mode = "NORMAL MODE";
+    if (wr>=70) mode = "AGGRESSIVE MODE";
+    else if (wr<50 && (d.wins+d.losses)>5) mode = "DEFENSIVE MODE";
+    document.getElementById("mode-lbl").textContent = mode;
+
+    // per-symbol table
+    const tbody = document.getElementById("sym-stats-body");
+    tbody.innerHTML = "";
+    (d.symbols||[]).forEach(s => {
+      const wr2   = s.total>0?Math.round(s.wins/s.total*100):0;
+      const color = wr2>=60?"var(--win)":wr2>=40?"var(--acc2)":"var(--loss)";
+      const sig   = latestSignals[s.symbol];
+      const reg   = sig ? (sig.regime||"—") : "—";
+      const regColor = reg==="TRENDING"?"var(--win)":reg==="VOLATILE"?"var(--loss)":reg==="RANGING"?"var(--acc4)":"var(--txt3)";
+      tbody.innerHTML += `<tr>
+        <td style="font-weight:700;color:${disabledPairs.has(s.symbol)?"var(--txt3)":"var(--txt)"}">${s.symbol}${disabledPairs.has(s.symbol)?'<span style="color:var(--txt3);font-size:8px"> OFF</span>':''}</td>
+        <td style="color:var(--win)">${s.wins}</td>
+        <td style="color:var(--loss)">${s.losses}</td>
+        <td style="color:${color};font-weight:700">${wr2}%</td>
+        <td style="color:var(--txt3)">${s.total}</td>
+        <td style="color:${regColor};font-size:8px">${reg}</td>
+      </tr>`;
+    });
+    if (!d.symbols||d.symbols.length===0)
+      tbody.innerHTML='<tr><td colspan="6" style="color:var(--txt3);text-align:center;padding:10px">No trades yet</td></tr>';
+
+    updateLearningGrid(d.symbols||[]);
+    return d;
+  } catch(e) { dbg("fetchScoreboard FAILED: "+e); }
+}
+
+function updateRegimeInTable() {
+  // update regime column in stats table from latestSignals
+  const rows = document.querySelectorAll("#sym-stats-body tr");
+  rows.forEach(row => {
+    const symCell = row.cells[0];
+    if (!symCell) return;
+    const sym = symCell.textContent.replace(" OFF","").trim();
+    const sig = latestSignals[sym];
+    if (!sig || !row.cells[5]) return;
+    const reg = sig.regime||"—";
+    const regColor = reg==="TRENDING"?"var(--win)":reg==="VOLATILE"?"var(--loss)":reg==="RANGING"?"var(--acc4)":"var(--txt3)";
+    row.cells[5].textContent = reg;
+    row.cells[5].style.color = regColor;
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// LEARNING GRID
+// ══════════════════════════════════════════════════════════════
+function updateLearningGrid(symbols) {
+  const grid = document.getElementById("learn-grid");
+  if (!symbols||symbols.length===0) return;
+  grid.innerHTML = "";
+  symbols.forEach(s => {
+    const total = s.total||0;
+    const wr    = total>0?Math.round(s.wins/total*100):0;
+    const estMinProb = Math.min(90,Math.max(60,70+(s.losses*2)));
+    const streak = s.losses>s.wins?s.losses-s.wins:0;
+    const cardCls = streak>=3?"lcard danger":streak>=2?"lcard warning":"lcard";
+    const barColor = wr>=60?"var(--win)":wr>=40?"var(--acc2)":"var(--loss)";
+    const el = document.createElement("div");
+    el.className = cardCls;
+    el.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span class="lsym">${s.symbol}</span>
+        <span style="font-size:9px;font-weight:700;font-family:'IBM Plex Mono',monospace;
+          color:${wr>=60?"var(--win)":wr>=40?"var(--acc2)":"var(--loss)"}">${wr}%</span>
+      </div>
+      <div class="lbar"><div class="lbarfill" style="width:${wr}%;background:${barColor}"></div></div>
+      <div class="lstat">
+        <span>W:${s.wins} L:${s.losses}</span>
+        <span style="color:${estMinProb>75?"var(--acc3)":estMinProb>70?"var(--acc2)":"var(--txt3)"}">MIN:${estMinProb}%</span>
+      </div>
+    `;
+    grid.appendChild(el);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// LOG — full detail panel
+// ══════════════════════════════════════════════════════════════
+
+
+function _levelOf(l) {
+  if (!l) return "t";
+  const v = l.toLowerCase();
+  if (v==="acc")  return "acc";
+  if (v==="warn") return "warn";
+  if (v==="err"||v==="error") return "err";
+  if (v==="info"||v==="i")    return "info";
+  return "t";
+}
+
+function _stampOf(l) {
+  if (!l) return "--";
+  if (l.date && String(l.time||"").startsWith(l.date)) return l.time;
+  return l.date ? `${l.date} ${l.time||""}` : (l.time||"--");
+}
+
+function setLogFilter(lv) {
+  _logFilter = lv;
+  document.querySelectorAll(".log-pill").forEach(el => el.classList.remove("active"));
+  const el = document.getElementById("lf-"+lv);
+  if (el) el.classList.add("active");
+  renderLogView();
+}
+
+function _fmtMsg(raw) {
+  return (raw||"")
+    .replace(/\[AutoLearn\]/g,  '<span class="hi-al">[AutoLearn]</span>')
+    .replace(/\[Guard\]/g,      '<span class="hi-guard">[Guard]</span>')
+    .replace(/\[PairGate\]/g,   '<span class="hi-gate">[PairGate]</span>')
+    .replace(/\[TwelveData\]/g, '<span class="hi-td">[TwelveData]</span>');
+}
+
+function renderLogView() {
+  const box   = document.getElementById("log-full");
+  const query = (document.getElementById("log-search")?.value||"").toLowerCase();
+  const auto  = document.getElementById("log-autoscroll")?.checked;
+  const filtered = _logBuffer.filter(l => {
+    const lv = _levelOf(l.level);
+    const stamp = _stampOf(l).toLowerCase();
+    if (_logFilter !== "all" && lv !== _logFilter) return false;
+    if (query && !(l.msg||"").toLowerCase().includes(query) && !stamp.includes(query)) return false;
+    return true;
+  });
+  box.innerHTML = "";
+  if (filtered.length === 0) {
+    box.innerHTML = _logBuffer.length === 0
+      ? `<div style="color:var(--txt3);padding:10px 14px;font-size:9px">Waiting for logs...</div>`
+      : `<div style="color:var(--txt3);padding:10px 14px;font-size:9px">No log entries match filter.</div>`;
+    return;
+  }
+  filtered.forEach(l => {
+    const lv   = _levelOf(l.level);
+    const meta = LOG_LEVEL_MAP[lv] || LOG_LEVEL_MAP["t"];
+    const row  = document.createElement("div");
+    row.className = `log-row lvl-${lv}`;
+    row.innerHTML = `
+      <span class="log-ts">${l.time||"—"}</span>
+      <span class="log-lbl ${meta.cls}">${meta.label}</span>
+      <span class="log-msg">${_fmtMsg(l.msg)}</span>
+    `;
+    row.querySelector(".log-ts").textContent = _stampOf(l);
+    box.appendChild(row);
+  });
+  document.getElementById("log-count-badge").textContent = filtered.length+" entries";
+  if (auto) box.scrollTop = box.scrollHeight;
+}
+
+function _updateLogStats() {
+  const counts = { acc:0, warn:0, err:0, info:0, t:0 };
+  _logBuffer.forEach(l => { counts[_levelOf(l.level)]++; });
+  document.getElementById("ls-acc").textContent  = counts.acc;
+  document.getElementById("ls-warn").textContent = counts.warn;
+  document.getElementById("ls-err").textContent  = counts.err;
+  document.getElementById("ls-info").textContent = counts.info;
+  document.getElementById("ls-t").textContent    = counts.t;
+  if (_logBuffer.length) {
+    const last = _logBuffer[_logBuffer.length-1];
+    const lastStamp = _stampOf(last);
+    last.time = lastStamp;
+    document.getElementById("ls-last").textContent = last.time||"—";
+  }
+  document.getElementById("log-count-badge").textContent = _logBuffer.length+" entries";
+}
+
+async function fetchLog() {
+  try {
+    const r = await fetch(API+"/log");
+    const d = await r.json();
+    _logBuffer = Array.isArray(d) ? d.slice(-LOG_VIEW_LIMIT) : [];
+    _updateLogStats();
+    renderLogView();
+  } catch(e) { dbg("fetchLog FAILED: "+e); }
+}
+
+function appendLog(l) {
+  _logBuffer.push(l);
+  if (_logBuffer.length > LOG_VIEW_LIMIT) _logBuffer.shift();
+  _updateLogStats();
+  const lv    = _levelOf(l.level);
+  const query = (document.getElementById("log-search")?.value||"").toLowerCase();
+  if ((_logFilter === "all" || _logFilter === lv) &&
+      (!query || (l.msg||"").toLowerCase().includes(query))) {
+    const box  = document.getElementById("log-full");
+    const auto = document.getElementById("log-autoscroll")?.checked;
+    const meta = LOG_LEVEL_MAP[lv] || LOG_LEVEL_MAP["t"];
+    const row  = document.createElement("div");
+    row.className = `log-row lvl-${lv}`;
+    row.innerHTML = `
+      <span class="log-ts">${l.time||"—"}</span>
+      <span class="log-lbl ${meta.cls}">${meta.label}</span>
+      <span class="log-msg">${_fmtMsg(l.msg)}</span>
+    `;
+    row.querySelector(".log-ts").textContent = _stampOf(l);
+    const firstChild = box.firstElementChild;
+    if (firstChild && (firstChild.textContent.includes('Waiting for logs') || firstChild.textContent.includes('Log cleared'))) box.innerHTML = "";
+    box.appendChild(row);
+    if (box.children.length > LOG_VIEW_LIMIT) box.removeChild(box.firstChild);
+    if (auto) box.scrollTop = box.scrollHeight;
+  }
+}
+
+async function clearLog() {
+  try { await fetch(API+"/log/clear",{method:"POST"}); } catch(e){}
+  _logBuffer = [];
+  _updateLogStats();
+  document.getElementById("log-full").innerHTML =
+    `<div style="color:var(--txt3);padding:10px 14px">Log cleared.</div>`;
+  document.getElementById("log-count-badge").textContent = "0 entries";
+  toast("Log cleared");
+}
+
+// stub — no longer needed
+function prependLog() {}
+
+// ══════════════════════════════════════════════════════════════
+// FILTERS (includes disabled_pairs)
+// ══════════════════════════════════════════════════════════════
+async function loadFilters() {
+  try {
+    const r = await fetch(API+"/filters");
+    if (!r.ok) return;  // server offline — keep default (all ON)
+    applyFilterUI(await r.json());
+  } catch(e) { dbg("loadFilters FAILED: "+e); updateGuardPanel(); }
+}
+function applyFilterUI(d) {
+  const map = {killzone:"f-kz",calendar:"f-cal",spread:"f-spread",volatility:"f-vol",
+                market_quality:"f-mq",regime:"f-reg",mtf:"f-mtf",telegram:"f-tg"};
+  for (const [k,id] of Object.entries(map)) {
+    const el = document.getElementById(id);
+    if (el && k in d) el.checked = d[k];
+  }
+  // restore disabled pairs
+  if (Array.isArray(d.disabled_pairs)) {
+    disabledPairs.clear();
+    d.disabled_pairs.forEach(sym => disabledPairs.add(sym));
+    ALL_SYMBOLS.forEach(sym => applyPairUI(sym));
+    updateCreditsEstimate();
+  }
+}
+async function pushFilter() {
+  const data = {
+    killzone:       document.getElementById("f-kz").checked,
+    calendar:       document.getElementById("f-cal").checked,
+    spread:         document.getElementById("f-spread").checked,
+    volatility:     document.getElementById("f-vol").checked,
+    market_quality: document.getElementById("f-mq").checked,
+    regime:         document.getElementById("f-reg").checked,
+    mtf:            document.getElementById("f-mtf").checked,
+    telegram:       document.getElementById("f-tg").checked,
+    disabled_pairs: [...disabledPairs],   // ← new: send disabled list to bot
+  };
+  try {
+    await fetch(API+"/filters",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+    toast("Settings saved");
+  } catch(e) { toast("Server offline","err"); }
+}
+
+// ══════════════════════════════════════════════════════════════
+// STATUS + BOT CONTROLS
+// ══════════════════════════════════════════════════════════════
+async function fetchStatus() {
+  try {
+    const r = await fetch(API+"/status");
+    const d = await r.json();
+    document.getElementById("d-api").className = d.mt5_ok?"dot green":"dot orange";
+    document.getElementById("s-api").textContent = d.mt5_ok?"API OK":"NO DB";
+    updateBotDot(d.bot_running);
+  } catch(e) {
+    document.getElementById("d-api").className = "dot red";
+    document.getElementById("s-api").textContent = "OFFLINE";
+    dbg("fetchStatus FAILED: "+e);
+  }
+}
+function updateBotDot(running) {
+  document.getElementById("d-bot").className = "dot "+(running?"green":"orange");
+  document.getElementById("s-bot").textContent = running?"BOT LIVE":"BOT IDLE";
+  const b = document.getElementById("btn-start");
+  if (running) { b.className="btn running"; b.textContent="● RUNNING"; }
+  else         { b.className="btn p";       b.textContent="▶ START BOT"; }
+}
+async function startBot() {
+  try {
+    const r = await fetch(API+"/bot/start",{method:"POST"});
+    const d = await r.json();
+    if (d.ok) { toast("Bot started (PID "+d.pid+")"); updateBotDot(true); }
+    else toast(d.msg,"warn");
+  } catch(e) { toast("Server offline","err"); dbg("startBot FAILED: "+e); }
+}
+async function stopBot() {
+  try {
+    const r = await fetch(API+"/bot/stop",{method:"POST"});
+    const d = await r.json();
+    if (d.ok) { toast("Bot stopped","warn"); updateBotDot(false); }
+    else toast(d.msg,"warn");
+  } catch(e) { toast("Server offline","err"); }
+}
+function forceScan() { toast("Force scan — check Telegram for next cycle"); }
+
+async function clearOpenSignals() {
+  try {
+    await fetch(API+"/open_signals/clear",{method:"POST"});
+    toast("Open signals cleared","warn");
+    openSymbols.clear();
+    updateGuardPanel();
+    fetchFeed();
+  } catch(e) { toast("Server offline","err"); }
+}
+
+function setInterval_(n) {
+  scanInterval = n;
+  ["1","5","15","60"].forEach(x => {
+    const b = document.getElementById("i"+x);
+    if (b) b.className = "btn"+(parseInt(x)===n?" p":"");
+  });
+  toast("Interval: "+n+" min");
+}
+
+// ══════════════════════════════════════════════════════════════
+// WEBSOCKET
+// ══════════════════════════════════════════════════════════════
+function connectWS() {
+  try {
+    ws = new WebSocket(WS_URL);
+    ws.onopen = () => {
+      document.getElementById("d-ws").className = "dot green";
+      setInterval(() => { try { ws.send(JSON.stringify({type:"ping"})); } catch(e){} }, 25000);
+    };
+    ws.onmessage = e => {
+      const msg = JSON.parse(e.data);
+      if (msg.type==="bot_status") updateBotDot(msg.running);
+      if (msg.type==="new_signal") { appendFeedItem(msg.data); }
+      if (msg.type==="log")        appendLog(msg.data);
+      if (msg.type==="filters")    applyFilterUI(msg.data);
+    };
+    ws.onclose = () => {
+      document.getElementById("d-ws").className = "dot red";
+      setTimeout(connectWS, 3000);
+    };
+    ws.onerror = (e) => { dbg("WebSocket ERROR — server may be offline"); ws.close(); };
+  } catch(e) { setTimeout(connectWS, 3000); }
+}
+
+// ══════════════════════════════════════════════════════════════
+// MODALS
+// ══════════════════════════════════════════════════════════════
+async function showLearningModal() {
+  try {
+    const r = await fetch(API+"/scoreboard");
+    const d = await r.json();
+    const syms = d.symbols||[];
+    let html = `<div style="font-size:9px;color:var(--txt3);font-family:'IBM Plex Mono',monospace;margin-bottom:10px">Bot raises min probability after losses. Per-symbol adaptive thresholds.</div>`;
+    if (syms.length===0) {
+      html += `<div style="color:var(--txt3);font-size:9px;font-family:'IBM Plex Mono',monospace">No trades yet.</div>`;
+    } else {
+      syms.forEach(s => {
+        const total = s.total||0;
+        const wr = total>0?Math.round(s.wins/total*100):0;
+        const minProb = Math.min(90,Math.max(60,70+s.losses*2));
+        const streak = s.losses>s.wins?s.losses-s.wins:0;
+        const danger = streak>=3?"var(--loss)":streak>=2?"var(--acc2)":"var(--txt2)";
+        html += `<div style="margin-bottom:7px;padding:8px;background:var(--bg3);border:1px solid var(--bdr);border-radius:5px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;font-weight:700">${s.symbol}</span>
+            <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:${wr>=60?"var(--win)":wr>=40?"var(--acc2)":"var(--loss)"}">${wr}% WR</span>
+          </div>
+          <div class="pr"><span class="pk">Wins / Losses</span><span class="pv">${s.wins} / ${s.losses}</span></div>
+          <div class="pr"><span class="pk">Loss Streak</span><span style="font-size:9px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:${danger}">${streak}</span></div>
+          <div class="pr"><span class="pk">Min Probability</span><span style="font-size:9px;font-weight:700;font-family:'IBM Plex Mono',monospace;color:${minProb>75?"var(--loss)":minProb>70?"var(--acc2)":"var(--acc)"}">${minProb}%</span></div>
+        </div>`;
+      });
+    }
+    showModal("🧠 Auto-Learning State", html);
+  } catch(e) { toast("Server offline","err"); }
+}
+
+function showSignalDetail(sym) {
+  const sig = latestSignals[sym];
+  if (sig) showSignalDetailData(sig);
+  else toast("No signal data for "+sym,"warn");
+}
+
+function showSignalDetailData(sig) {
+  const rr = sig.sl&&sig.tp&&sig.entry
+    ? Math.abs(sig.tp-sig.entry)/Math.max(Math.abs(sig.entry-sig.sl),0.00001)
+    : 0;
+  const isOpen = sig.result==="RUNNING";
+  const rows = [
+    ["Symbol",     sig.symbol,       ""],
+    ["Direction",  sig.signal,       sig.signal==="BUY"?"color:var(--acc)":sig.signal==="SELL"?"color:var(--acc3)":""],
+    ["Entry",      sig.entry,        ""],
+    ["Take Profit",sig.tp,           "color:var(--acc)"],
+    ["Stop Loss",  sig.sl,           "color:var(--acc3)"],
+    ["R/R Ratio",  rr.toFixed(2)+"x",""],
+    ["Probability",sig.probability+"%",""],
+    ["Quality",    (sig.quality_score||"—")+"%", ""],
+    ["Entry Type", sig.entry_type||"—",""],
+    ["Regime",     sig.regime||"—",  ""],
+    ["Killzone",   sig.killzone||"—",""],
+    ["MTF",        sig.mtf_confirmation||"—",""],
+    ["Structure",  sig.structure||"—",""],
+    ["Order Block",sig.order_block||"—",""],
+    ["FVG",        sig.fvg||"—",     ""],
+    ["Status",     (sig.result||sig.status||"—").toUpperCase(),
+      sig.result==="WIN"?"color:var(--win)":sig.result==="LOSS"?"color:var(--loss)":""],
+    ["Trade Guard",isOpen?"🔒 LOCKED — waiting for close":"FREE",
+      "color:"+(isOpen?"var(--acc2)":"var(--txt3)")],
+    ["Scan",       disabledPairs.has(sig.symbol)?"⊘ DISABLED":"✓ ACTIVE",
+      "color:"+(disabledPairs.has(sig.symbol)?"var(--txt3)":"var(--acc)")],
+  ];
+  const html = rows.map(([k,v,s])=>
+    `<div class="pr"><span class="pk">${k}</span><span class="pv" style="${s}">${v||"—"}</span></div>`
+  ).join("");
+  showModal("Signal: "+sig.symbol, html);
+}
+
+async function fetchReport() {
+  const d = await fetchScoreboard();
+  if (!d) return;
+  let sym="";
+  (d.symbols||[]).forEach(s => {
+    const wr=s.total>0?Math.round(s.wins/s.total*100):0;
+    sym+=`\n  ${s.symbol.padEnd(10)} W:${s.wins}  L:${s.losses}  WR:${wr}%${disabledPairs.has(s.symbol)?"  [OFF]":""}`;
+  });
+  const msg=`DAILY REPORT\n\nWins:${d.wins}  Losses:${d.losses}\nWin Rate:${d.win_rate}%\nRunning:${d.running}\nExpired:${d.expired||0}\n\nPer Symbol:${sym}\n\nDisabled:${disabledPairs.size>0?[...disabledPairs].join(", "):"None"}`;
+  showModal("Daily Report",`<pre style="font-size:9px;color:var(--txt);line-height:1.9;white-space:pre-wrap;font-family:'IBM Plex Mono',monospace">${msg}</pre>`);
+}
+
+function showModal(title, html) {
+  document.getElementById("mtitle").textContent = title;
+  document.getElementById("mbody").innerHTML = html;
+  document.getElementById("modal").classList.add("show");
+}
+function closeModal() { document.getElementById("modal").classList.remove("show"); }
+
+// ══════════════════════════════════════════════════════════════
+// REFRESH LOOP
+// ══════════════════════════════════════════════════════════════
+async function refreshAll() {
+  await Promise.all([fetchStatus(), fetchFeed(), fetchScoreboard(), fetchLog()]);
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+try { buildPairGrid(); } catch(e) { dbg("buildPairGrid ERROR: "+e); }
+// Set correct counts immediately — all pairs ON before server responds
+try {
+  const n = ALL_SYMBOLS.length;
+  document.getElementById("pair-count-badge").textContent   = n + " / " + n;
+  document.getElementById("active-pairs-badge").textContent = n + " PAIRS ACTIVE";
+  updateCreditsEstimate();
+} catch(e) { dbg("init-counts ERROR: "+e); }
+// ── STARTUP SELF-TEST ────────────────────────────────────────
+fetch('/api/status')
+  .then(r => {
+    if (!r.ok) dbg('Server responded with HTTP '+r.status);
+    else dbg('Server OK — loading data...');
+    return r.json();
+  })
+  .then(d => { dbg('Status: bot_running='+d.bot_running+' db='+d.mt5_ok); updateBotDot(d.bot_running); })
+  .catch(e => { dbg('CANNOT REACH SERVER at '+API+' — '+e+'. Is gui_server.py running?'); });
+
+try { connectWS(); } catch(e) { dbg("connectWS ERROR: "+e); }
+try { loadFilters(); } catch(e) { dbg("loadFilters ERROR: "+e); }
+// Small delay so WS handshake completes before HTTP polls fire
+setTimeout(refreshAll, 300);
+
+// Auto refresh — single schedule, no duplicates
+setInterval(fetchStatus,      5000);
+setInterval(fetchFeed,        5000);
+setInterval(fetchScoreboard,  5000);
+setInterval(fetchLog,         3000);
+</script>
+</body>
+</html>

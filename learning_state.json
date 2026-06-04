@@ -1,0 +1,26 @@
+{
+  "USDCAD": {
+    "wins": 1,
+    "losses": 3,
+    "streak": 3,
+    "min_prob": 88
+  },
+  "GBPJPY": {
+    "wins": 0,
+    "losses": 2,
+    "streak": 2,
+    "min_prob": 79
+  },
+  "EURJPY": {
+    "wins": 0,
+    "losses": 1,
+    "streak": 1,
+    "min_prob": 73
+  },
+  "ETHUSD": {
+    "wins": 2,
+    "losses": 0,
+    "streak": 0,
+    "min_prob": 70
+  }
+}

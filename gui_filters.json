@@ -1,0 +1,19 @@
+{
+  "killzone": false,
+  "calendar": true,
+  "spread": true,
+  "volatility": true,
+  "market_quality": true,
+  "regime": false,
+  "mtf": true,
+  "telegram": true,
+  "disabled_pairs": [
+    "EURUSD",
+    "GBPUSD",
+    "USDJPY",
+    "AUDUSD",
+    "USDCHF",
+    "NZDUSD",
+    "EURGBP"
+  ]
+}
