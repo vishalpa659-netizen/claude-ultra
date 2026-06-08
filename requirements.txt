@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+pandas
+pandas_ta
+numpy
+requests
+feedparser
+psutil
